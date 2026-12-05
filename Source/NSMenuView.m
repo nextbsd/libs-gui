@@ -99,6 +99,9 @@ static NSMapTable *viewInfo = 0;
 
 @interface NSMenuView (Private)
 - (BOOL) _rootIsHorizontal: (BOOL*)isAppMenu;
+- (BOOL) _trackWithEvent: (NSEvent*)event
+        startingMenuView: (NSMenuView*)mainWindowMenuView
+          clickToDismiss: (BOOL)clickToDismiss;
 + (BOOL) _mouseAt: (NSPoint)aPoint aimsAtSubmenuFrame: (NSRect)submenuFrame
          fromApex: (NSPoint)apex slack: (CGFloat)slack;
 @end
@@ -1614,10 +1617,29 @@ static float menuBarHeight = 0.0;
   return YES;
 }
 
+/*
+ * Submenus, and ancestors tracked again (step 3a), come here: the pointer
+ * has moved into them, so a release there chooses, even in a context menu.
+ */
 - (BOOL) _trackWithEvent: (NSEvent*)event
         startingMenuView: (NSMenuView*)mainWindowMenuView
 {
+  return [self _trackWithEvent: event
+              startingMenuView: mainWindowMenuView
+                clickToDismiss: NO];
+}
+
+/*
+ * clickToDismiss is YES only for the menu a context menu's tracking starts
+ * in (see -trackWithEvent:): the release of the click that opened it leaves
+ * it open (nextbsd/nextbsd#822).
+ */
+- (BOOL) _trackWithEvent: (NSEvent*)event
+        startingMenuView: (NSMenuView*)mainWindowMenuView
+          clickToDismiss: (BOOL)clickToDismiss
+{
   NSUInteger eventMask = NSPeriodicMask;
+  BOOL cancelled = NO;
   NSDate *theDistantFuture = [NSDate distantFuture];
   NSPoint lastLocation = {0,0};
   BOOL justAttachedNewSubmenu = NO;
@@ -1692,11 +1714,27 @@ static float menuBarHeight = 0.0;
     {
       eventMask |= NSFlagsChangedMask;
     }
+
+  /* Esc closes a context menu (nextbsd/nextbsd#822). Keys reach us only
+     when the app is active; others typed while it is open are dropped. */
+  if ([[self menu] isTransient])
+    {
+      eventMask |= NSKeyDownMask;
+    }
   
   // Ignore the first mouse up if menu is horizontal.
   if ([self isHorizontal] == YES ||
-      // Or if menu is transient and style is NSWindows95InterfaceStyle.
-      ([[self menu] isTransient] && style == NSWindows95InterfaceStyle) ||
+      /* Or if this is a context menu (transient), in every interface style,
+	 not just NSWindows95InterfaceStyle: it stays open when the button
+	 that opened it is released, and the next click chooses an item or,
+	 outside the menu, closes it, as on the Mac. Pressing, dragging to an
+	 item and releasing still chooses it (an item change below ends the
+	 wait). Ported from Gershwin's libs-gui patch,
+	 gershwin-desktop/gershwin-developer@9e3ff01e1
+	 (apply_libs-gui-menu-mouseup_patch.sh), nextbsd/nextbsd#822. Only
+	 where tracking starts: a submenu is reached by moving into it, so a
+	 release there chooses. */
+      clickToDismiss ||
       /* Or to mimic Mac OS X behavior for pop up menus. If the user
 	 presses the mouse button over a pop up button and then drags the mouse
 	 over the menu, the menu is closed when the user releases the mouse. On
@@ -1734,6 +1772,19 @@ static float menuBarHeight = 0.0;
       if (type == NSLeftMouseUp ||
 	  type == NSRightMouseUp ||
 	  type == NSOtherMouseUp)
+        {
+          shouldFinish = YES;
+        }
+
+      /* A press during tracking starts a click of its own, so its release
+	 must end tracking. Without this, a menu opened with the button
+	 already up (the Dock opens its extras' menus on the release) would
+	 swallow the next click's release and take a second click to close
+	 (nextbsd/nextbsd#822). */
+      if (event != original
+	  && (type == NSLeftMouseDown ||
+	      type == NSRightMouseDown ||
+	      type == NSOtherMouseDown))
         {
           shouldFinish = YES;
         }
@@ -1996,8 +2047,22 @@ static float menuBarHeight = 0.0;
 	    {
 	      [[event window] sendEvent: event];
 	    }
+	  else if (type == NSKeyDown)
+	    {
+	      NSString *chars = [event charactersIgnoringModifiers];
+
+	      if ([chars length] > 0 && [chars characterAtIndex: 0] == 0x1b)
+		{
+		  cancelled = YES;
+		}
+	    }
 	}
-      while (type == NSAppKitDefined);
+      while (type == NSAppKitDefined
+	     || (type == NSKeyDown && !cancelled));
+      if (cancelled)
+	{
+	  break;
+	}
     }
   while ((type != NSLeftMouseUp &&
 	  type != NSRightMouseUp &&
@@ -2038,7 +2103,13 @@ static float menuBarHeight = 0.0;
    */
   indexOfActionToExecute = _highlightedItemIndex;
 
-  if (indexOfActionToExecute >= 0
+  if (cancelled)
+    {
+      /* Esc: close the menus as a click outside them does. */
+      [self setHighlightedItemIndex: -1];
+      indexOfActionToExecute = -1;
+    }
+  else if (indexOfActionToExecute >= 0
     && [self indexOfItemAtPoint:
                [self convertPoint: [_window mouseLocationOutsideOfEventStream]
                          fromView: nil]] == -1)
@@ -2151,7 +2222,8 @@ static float menuBarHeight = 0.0;
   [_window _captureMouse: self];
   NS_DURING
     result = [self _trackWithEvent: event
-                  startingMenuView: mainWindowMenuView];
+                  startingMenuView: mainWindowMenuView
+                    clickToDismiss: [[self menu] isTransient]];
   NS_HANDLER
     [_window _releaseMouse: self];
     [localException raise];
