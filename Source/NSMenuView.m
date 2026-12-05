@@ -99,9 +99,6 @@ static NSMapTable *viewInfo = 0;
 
 @interface NSMenuView (Private)
 - (BOOL) _rootIsHorizontal: (BOOL*)isAppMenu;
-- (BOOL) _trackWithEvent: (NSEvent*)event
-        startingMenuView: (NSMenuView*)mainWindowMenuView
-          clickToDismiss: (BOOL)clickToDismiss;
 + (BOOL) _mouseAt: (NSPoint)aPoint aimsAtSubmenuFrame: (NSRect)submenuFrame
          fromApex: (NSPoint)apex slack: (CGFloat)slack;
 @end
@@ -1618,18 +1615,6 @@ static float menuBarHeight = 0.0;
 }
 
 /*
- * Submenus, and ancestors tracked again (step 3a), come here: the pointer
- * has moved into them, so a release there chooses, even in a context menu.
- */
-- (BOOL) _trackWithEvent: (NSEvent*)event
-        startingMenuView: (NSMenuView*)mainWindowMenuView
-{
-  return [self _trackWithEvent: event
-              startingMenuView: mainWindowMenuView
-                clickToDismiss: NO];
-}
-
-/*
  * clickToDismiss is YES only for the menu a context menu's tracking starts
  * in (see -trackWithEvent:): the release of the click that opened it leaves
  * it open (nextbsd/nextbsd#822).
@@ -2194,6 +2179,18 @@ static float menuBarHeight = 0.0;
       [self setHighlightedItemIndex: -1];
     }
   return YES;
+}
+
+/*
+ * Submenus, and ancestors tracked again (step 3a), come here: the pointer
+ * has moved into them, so a release there chooses, even in a context menu.
+ */
+- (BOOL) _trackWithEvent: (NSEvent*)event
+        startingMenuView: (NSMenuView*)mainWindowMenuView
+{
+  return [self _trackWithEvent: event
+              startingMenuView: mainWindowMenuView
+                clickToDismiss: NO];
 }
 
 - (BOOL) trackWithEvent: (NSEvent*)event
