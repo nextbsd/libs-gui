@@ -34,13 +34,27 @@
 #import "AppKit/NSSegmentedControl.h"
 #import "GNUstepGUI/GSTheme.h"
 
-@class	NSImage, NSMatrix, NSScrollView, NSView;
+@class	NSColor, NSImage, NSMatrix, NSScrollView, NSView;
 
 NSString *GSStringFromSegmentStyle(NSSegmentStyle segmentStyle);
 NSString *GSStringFromBezelStyle(NSBezelStyle bezelStyle);
 NSString *GSStringFromBorderType(NSBorderType borderType);
 NSString *GSStringFromTabViewType(NSTabViewType type);
 NSString *GSStringFromImageFrameStyle(NSImageFrameStyle type);
+
+/* Readable text (GSThemeReadability.m).  The background the text of the
+ * cell being drawn is drawn on, for NSLayoutManager, which has no text
+ * view to ask when it draws a cell's string: set by -[NSCell
+ * drawWithFrame:inView:] around its drawing (nil when unknown).  Returns
+ * the previous one, to restore.
+ */
+NSColor *GSSetTextDrawingBackground(NSColor *color);
+NSColor *GSTextDrawingBackground(void);
+/* The colour to draw text in on background, as the theme's
+ * -readableTextColor:forBackground:textFromTheme:backgroundFromTheme:
+ * says; text unchanged when background is nil (unknown).
+ */
+NSColor *GSReadableTextColor(NSColor *text, NSColor *background);
 
 /** These are the nine types of tile used to draw a rectangular object.
  */

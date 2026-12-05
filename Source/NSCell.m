@@ -69,6 +69,7 @@
 #import "GSBindingHelpers.h"
 #import "GNUstepGUI/GSTheme.h"
 #import "GSGuiPrivate.h"
+#import "GSThemePrivate.h"
 
 static Class colorClass;
 static Class cellClass;
@@ -2172,8 +2173,14 @@ static NSColor *dtxtCol;
 
   // draw the border if needed
   [self _drawBorderAndBackgroundWithFrame: cellFrame inView: controlView];
-  // draw interior
-  [self drawInteriorWithFrame: cellFrame inView: controlView];
+  // draw interior, telling the text drawing what it's drawn on
+  {
+    NSColor *previous = GSSetTextDrawingBackground(
+      [self _textBackgroundColorInView: controlView]);
+
+    [self drawInteriorWithFrame: cellFrame inView: controlView];
+    GSSetTextDrawingBackground(previous);
+  }
   // Draw first responder
   [self _drawFocusRingWithFrame: cellFrame inView: controlView];
 }
@@ -3153,6 +3160,21 @@ static NSColor *dtxtCol;
 
   [aString drawInRect: cellFrame  withAttributes: attributes];
   RELEASE (attributes);
+}
+
+/* The colour the cell's title is drawn on, for readable text (see
+   GSTheme's -readableTextColor:forBackground:textFromTheme:
+   backgroundFromTheme:), or nil when it isn't known: a plain cell with no
+   border or bezel draws its text straight on its control view.
+   Overridden in subclasses. */
+- (NSColor *) _textBackgroundColorInView: (NSView*)controlView
+{
+  if (controlView == nil || _cell.is_highlighted
+      || _cell.is_bordered || _cell.is_bezeled)
+    {
+      return nil;
+    }
+  return [[GSTheme theme] backgroundColorBehindView: controlView];
 }
 
 // Private helper method overridden in subclasses

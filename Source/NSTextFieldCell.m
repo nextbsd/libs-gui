@@ -43,6 +43,7 @@
 #import "AppKit/NSText.h"
 
 #import "GSBindingHelpers.h"
+#import "GNUstepGUI/GSTheme.h"
 
 @implementation NSTextFieldCell
 
@@ -218,6 +219,27 @@
 	}
       NSRectFill([self drawingRectForBounds: cellFrame]);
     }
+}
+
+/* A field that draws its background: that colour.  A bezeled field
+   that doesn't: the theme's bezel, not known.  A label: what's behind
+   its control view. */
+- (NSColor *) _textBackgroundColorInView: (NSView*)controlView
+{
+  if (_cell.is_highlighted)
+    {
+      return nil;
+    }
+  if (_textfieldcell_draws_background)
+    {
+      return [self isEnabled] ? _background_color
+			      : [NSColor controlBackgroundColor];
+    }
+  if (_cell.is_bezeled || controlView == nil)
+    {
+      return nil;
+    }
+  return [[GSTheme theme] backgroundColorBehindView: controlView];
 }
 
 - (void) _drawBorderAndBackgroundWithFrame: (NSRect)cellFrame
