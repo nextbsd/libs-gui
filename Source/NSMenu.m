@@ -2107,15 +2107,17 @@ static BOOL menuBarVisible = YES;
     return;
 
   // 1 - determine the amount we need to shift in the y direction.
-  if (pointerLoc.y <= 1 && NSMinY (frameRect) < 0)
+  /* Edges with a pixel or two of slack: screen coordinates start at 0 or 1
+     depending on the backend (nextbsd/nextbsd#819). */
+  if (pointerLoc.y <= NSMinY(screenRect) + 1 && NSMinY (frameRect) < NSMinY(screenRect))
     {
-      vector.y = MIN (SHIFT_DELTA, -NSMinY (frameRect));
+      vector.y = MIN (SHIFT_DELTA, NSMinY(screenRect) - NSMinY (frameRect));
       moveIt = YES;
     }
   /* Note: pointerLoc.y may be greater than NSMaxY(screenRect) if we have a
      horizontal menu bar at the top of the screen (Macintosh interface style) */
   // FIXME Don't move the horizontal menu bar downward in this case!
-  else if (pointerLoc.y >= NSMaxY(screenRect) &&
+  else if (pointerLoc.y >= NSMaxY(screenRect) - 2 &&
 	   NSMaxY (frameRect) > NSMaxY (screenRect))
     {
       vector.y = -MIN (SHIFT_DELTA, NSMaxY (frameRect) - NSMaxY (screenRect));
@@ -2123,15 +2125,15 @@ static BOOL menuBarVisible = YES;
     }
 
   // 2 - determine the amount we need to shift in the x direction.
-  if (pointerLoc.x == 0 && NSMinX (frameRect) < 0)
+  if (pointerLoc.x <= NSMinX(screenRect) + 1 && NSMinX (frameRect) < NSMinX(screenRect))
     {
-      vector.x = MIN (SHIFT_DELTA, -NSMinX (frameRect));
+      vector.x = MIN (SHIFT_DELTA, NSMinX(screenRect) - NSMinX (frameRect));
       moveIt = YES;
     }
   // Note the -3.  This is done so the menu, after shifting completely
   // has some spare room on the right hand side.  This is needed otherwise
   // the user can never access submenus of this menu.
-  else if (pointerLoc.x == NSMaxX(screenRect) - 1 &&
+  else if (pointerLoc.x >= NSMaxX(screenRect) - 2 &&
 	   NSMaxX (frameRect) > NSMaxX (screenRect) - 3)
     {
       vector.x

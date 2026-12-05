@@ -1391,6 +1391,24 @@ static float menuBarHeight = 0.0;
         }
     }  
   
+  /* A pop-up opens with its selected item over the button. Keep it on the
+     screen's usable area when it fits there; when it is taller, keep the
+     selected item where it is and let edge scrolling bring the rest in
+     (nextbsd/nextbsd#819). */
+  if (selectedItemIndex != -1 && _horizontal == NO)
+    {
+      NSRect visibleFrame = [(screen ? screen : [NSScreen mainScreen])
+                              visibleFrame];
+
+      if (NSHeight(popUpFrame) <= NSHeight(visibleFrame))
+        {
+          if (NSMaxY(popUpFrame) > NSMaxY(visibleFrame))
+            popUpFrame.origin.y = NSMaxY(visibleFrame) - NSHeight(popUpFrame);
+          if (NSMinY(popUpFrame) < NSMinY(visibleFrame))
+            popUpFrame.origin.y = NSMinY(visibleFrame);
+        }
+    }
+
   // Update position, if needed, using the preferredEdge
   if (selectedItemIndex == -1)
     {
@@ -1745,15 +1763,23 @@ static float menuBarHeight = 0.0;
           if ([_attachedMenu isPartlyOffScreen])
             {
               NSPoint pointerLoc = [_window convertBaseToScreen: location];
-              NSRect screenFrame = [[_window screen] visibleFrame];
+              NSRect screenFrame = [[_window screen] frame];
+              NSRect visibleFrame = [[_window screen] visibleFrame];
               /*
-               * The +/-1 in the y - direction is because the flipping
-               * between X-coordinates and GNUstep coordinates let the
-               * GNUstep screen coordinates start with 1.
+               * The pointer is pushed against an edge: shift the menu so
+               * more of it comes on screen (shiftOnScreen moves it only
+               * where it is off screen). Compare with the edges, with a
+               * pixel or two of slack, rather than one exact value: screen
+               * coordinates start at 0 or 1 depending on the backend, and
+               * the visible frame leaves out a menu bar or Dock, so an exact
+               * match could never happen and a pop-up taller than the
+               * screen couldn't be scrolled (nextbsd/nextbsd#819).
                */
-              if (pointerLoc.x == 0 || pointerLoc.y == 1
-                || pointerLoc.x == screenFrame.size.width - 1
-                || pointerLoc.y == screenFrame.size.height)
+              if (pointerLoc.x <= NSMinX(screenFrame) + 1
+                || pointerLoc.y <= NSMinY(screenFrame) + 1
+                || pointerLoc.x >= NSMaxX(screenFrame) - 2
+                || pointerLoc.y >= NSMaxY(screenFrame) - 2
+                || pointerLoc.y >= NSMaxY(visibleFrame))
                 [_attachedMenu shiftOnScreen];
             }
 
