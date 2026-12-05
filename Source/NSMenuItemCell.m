@@ -891,6 +891,13 @@ static NSString *commandKeyString = @"#";
                                isHorizontal: [_menuView isHorizontal]];
 }
 
+/* A menu item's title is drawn on the theme's menu, highlighted or not:
+   left as the theme colours it. */
+- (NSColor *) _textBackgroundColorInView: (NSView*)controlView
+{
+  return nil;
+}
+
 - (void) _drawBorderAndBackgroundWithFrame: (NSRect)cellFrame inView: (NSView*)controlView
 {
   [self drawBorderAndBackgroundWithFrame: cellFrame inView: controlView];

@@ -1409,6 +1409,67 @@ APPKIT_EXPORT_CLASS
 @end
 
 /**
+ * Readable text and glyph images where an application chose one of a
+ * colour pair and the theme the other: an application that paints its
+ * own background but leaves its text in the theme's text colour, or one
+ * that colours its text but leaves the background to the theme.  A theme
+ * whose colours change (a light and a dark appearance) can make such
+ * text readable by overriding the methods marked for overriding here.
+ * The default implementations change nothing.
+ */
+@interface	GSTheme (TextReadability)
+
+/** <override-dummy />
+ * Returns the colour to draw text in.  textColor is the colour the text
+ * asked for; backgroundColor is the colour the GUI library knows the
+ * text is drawn on.  textFromTheme and backgroundFromTheme say whether
+ * each came from the theme (one of its System colours, see
+ * -isThemeColor:) rather than from the application.<br />
+ * The GUI library calls this only when it knows the background: for the
+ * glyphs of a text view and of a cell's title (a label, a text field, a
+ * borderless button, a box title) and for a text view's insertion
+ * point.  Selected text is not passed.<br />
+ * The default implementation returns textColor unchanged.
+ */
+- (NSColor *) readableTextColor: (NSColor *)textColor
+		  forBackground: (NSColor *)backgroundColor
+		  textFromTheme: (BOOL)textFromTheme
+	    backgroundFromTheme: (BOOL)backgroundFromTheme;
+
+/** <override-dummy />
+ * Returns the image a button cell draws in place of image, on
+ * backgroundColor (for a bordered button the theme's controlColor, for
+ * which backgroundFromTheme is YES).  A theme may return a recoloured
+ * copy of a single-colour glyph image that would not show on it.
+ * Template images are not passed (they are drawn in the cell's text
+ * colour already).<br />
+ * The default implementation returns image unchanged.
+ */
+- (NSImage *) readableImage: (NSImage *)image
+	      forBackground: (NSColor *)backgroundColor
+	backgroundFromTheme: (BOOL)backgroundFromTheme;
+
+/**
+ * Returns YES if color is one of the theme's own colours: a named colour
+ * in the System colour list (such as [NSColor textColor]), which the
+ * theme's colour list supplies.
+ */
+- (BOOL) isThemeColor: (NSColor *)color;
+
+/**
+ * Returns the colour the GUI library paints behind the contents of view,
+ * or nil when it doesn't know it.  The view and then its superviews are
+ * looked at in turn: the first text view, clip view, text field or
+ * matrix that draws its background, or custom box that fills, gives the
+ * colour; with none, the window's background colour.  The background is
+ * unknown (nil) at a table, outline, table header or browser (rows and
+ * cells are coloured separately), and at an application's own view that
+ * draws itself (it overrides -drawRect:), as what it paints isn't known.
+ */
+- (NSColor *) backgroundColorBehindView: (NSView *)view;
+@end
+
+/**
  * Helper functions for drawing standard items.
  */
 @interface	GSTheme (MidLevelDrawing)

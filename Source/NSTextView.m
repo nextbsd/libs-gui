@@ -96,6 +96,7 @@
 #import "AppKit/NSWindow.h"
 
 #import "GSGuiPrivate.h"
+#import "GSThemePrivate.h"
 #import "GSBindingHelpers.h"
 #import "GSTextFinder.h"
 #import "GSToolTips.h"
@@ -4105,6 +4106,9 @@ Figure out how the additional layout stuff is supposed to work.
 	{
 	  color = _insertionPointColor;
 	}
+      /* Readable on what it's drawn on, as the text is. */
+      color = GSReadableTextColor(color,
+	[[GSTheme theme] backgroundColorBehindView: self]);
       
       [color set];
       NSRectFill (rect);

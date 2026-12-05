@@ -123,6 +123,8 @@ first. Remaining cases, highest priority first:
 
 #import "GNUstepGUI/GSLayoutManager_internal.h"
 #import "GSBindingHelpers.h"
+#import "GNUstepGUI/GSTheme.h"
+#import "GSThemePrivate.h"
 
 
 @interface NSLayoutManager (spelling)
@@ -1600,8 +1602,16 @@ attachmentSize(linefrag_t *lf, NSUInteger glyphIndex)
   NSColor *selectedTextColor = defaultTextColor;
   NSColor *link_color = nil;
   id linkValue;
+  /* The colour the glyphs are drawn on, when known, for readable text
+     (GSTheme's -readableTextColor:...); the last colour asked about and
+     its answer, as most runs share one. */
+  NSColor *textBackground;
+  NSColor *readableIn = nil, *readableOut = nil;
  
 #define GBUF_SIZE 16 /* TODO: tweak */
+#define READABLE(c) ((textBackground == nil || (c) == nil) ? (c) \
+  : ((c) == readableIn ? readableOut \
+  : (readableIn = (c), readableOut = GSReadableTextColor((c), textBackground))))
   NSGlyph gbuf[GBUF_SIZE];
   NSSize advancementbuf[GBUF_SIZE];
   int gbuf_len, gbuf_size;
@@ -1643,6 +1653,16 @@ attachmentSize(linefrag_t *lf, NSUInteger glyphIndex)
   if (range.location + range.length > tc->pos + tc->length)
     range.length = tc->pos + tc->length - range.location;
 
+  /* A text view's own background (or what's behind it); a cell's
+     string has no text view, and its cell says what it's drawn on. */
+  {
+    NSTextView *tv = [tc->textContainer textView];
+
+    textBackground = (tv != nil)
+      ? [[GSTheme theme] backgroundColorBehindView: tv]
+      : GSTextDrawingBackground();
+  }
+
   LINEFRAG_FOR_GLYPH(range.location);
 
   j = 0;
@@ -1670,6 +1690,7 @@ attachmentSize(linefrag_t *lf, NSUInteger glyphIndex)
       if (link_color != nil)
 	run_color = link_color;
     }
+  run_color = READABLE(run_color);
 
   if (selectedGlyphRange.length > 0)
     {
@@ -1778,6 +1799,7 @@ attachmentSize(linefrag_t *lf, NSUInteger glyphIndex)
 		if (link_color != nil)
 		  run_color = link_color;
 	      }
+	  run_color = READABLE(run_color);
 
 	  glyph = glyph_run->glyphs;
 
@@ -1910,6 +1932,7 @@ for (i = 0; i < gbuf_len; i++) printf("   %3i : %04x\n", i, gbuf[i]); */
 			      effectiveRange: NULL];
 	    if (tcolor == nil)
 	      tcolor = defaultTextColor;
+	    tcolor = READABLE(tcolor);
 	    [tcolor set];
 	    [tlf->truncationFont set];
 
@@ -2023,6 +2046,8 @@ for (i = 0; i < gbuf_len; i++) printf("   %3i : %04x\n", i, gbuf[i]); */
       }
   }
 }
+
+#undef READABLE
 
 -(void) underlineGylphRange: (NSRange)range
               underlineType: (NSInteger)type

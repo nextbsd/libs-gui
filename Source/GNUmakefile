@@ -344,6 +344,7 @@ GSThemeMenu.m \
 GSThemeOpenSavePanels.m \
 GSThemePanel.m \
 GSThemePrintPanels.m \
+GSThemeReadability.m \
 GSThemeTools.m \
 GSThemeWindow.m \
 GSTitleView.m \

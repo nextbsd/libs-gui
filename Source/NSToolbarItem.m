@@ -547,7 +547,8 @@ NSString *GSMovableToolbarItemPboardType = @"GSMovableToolbarItemPboardType";
 
       if (_enabled)
         {
-          color = [NSColor blackColor];
+          /* As a toolbar button's label (its cell's text colour). */
+          color = [NSColor controlTextColor];
         }
       else
         {

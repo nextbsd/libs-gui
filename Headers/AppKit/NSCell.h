@@ -916,6 +916,7 @@ APPKIT_EXPORT_CLASS
 		       inView: (NSView*)controlView;
 - (void) _setInEditing: (BOOL)flag;
 - (void) _updateFieldEditor: (NSText*)textObject;
+- (NSColor*) _textBackgroundColorInView: (NSView*)controlView;
 @end
 
 #endif // _GNUstep_H_NSCell

@@ -1016,10 +1016,64 @@
                    state: buttonState];
 }
 
+/* A borderless button's title is drawn on its background colour, or on
+   what's behind it; a bordered button's on the theme's bezel, which
+   isn't one known colour. */
+- (NSColor *) _textBackgroundColorInView: (NSView*)controlView
+{
+  if (_cell.is_bordered || _cell.is_highlighted)
+    {
+      return nil;
+    }
+  if (_backgroundColor != nil)
+    {
+      return _backgroundColor;
+    }
+  return [super _textBackgroundColorInView: controlView];
+}
+
+/* What the image is drawn on, for -readableImage:forBackground:
+   backgroundFromTheme: the theme's control colour (its bezel) for a
+   bordered button, else as for the title. */
+- (NSColor *) _imageBackgroundColorInView: (NSView*)controlView
+{
+  if (_cell.is_bordered)
+    {
+      return [NSColor controlColor];
+    }
+  if (_backgroundColor != nil)
+    {
+      return _backgroundColor;
+    }
+  if (controlView == nil)
+    {
+      return nil;
+    }
+  return [[GSTheme theme] backgroundColorBehindView: controlView];
+}
+
 - (void) drawImage: (NSImage*)imageToDisplay 
          withFrame: (NSRect)cellFrame 
             inView: (NSView*)controlView
 {
+  if (imageToDisplay != nil && ![imageToDisplay isTemplate])
+    {
+      NSColor *background = [self _imageBackgroundColorInView: controlView];
+
+      if (background != nil)
+	{
+	  GSTheme *theme = [GSTheme theme];
+	  NSImage *readable = [theme readableImage: imageToDisplay
+				     forBackground: background
+			       backgroundFromTheme: [theme isThemeColor: background]];
+
+	  if (readable != nil)
+	    {
+	      imageToDisplay = readable;
+	    }
+	}
+    }
+
   // Draw image
   if (imageToDisplay != nil)
     {
