@@ -2068,6 +2068,14 @@ static BOOL menuBarVisible = YES;
               [[GSTheme theme] updateAllWindowsWithMenu: self];
             }
         }
+      else
+        {
+          /* The theme organizes the main menu (its Help menu, among
+           * others). Without this, a main menu set after the app's icon
+           * was, as one loaded from a nib is, was never organized when
+           * its style needed no change. */
+          [self _organizeMenu];
+        }
       
       /* Adjust the menu window to suit the menu view unless the menu
        * is being displayed in the application main window.
