@@ -232,9 +232,13 @@
 		  /* A viewer given by its full path is used as it is: an
 		   * app outside the Applications folders (such as one in
 		   * System/Library/CoreServices) isn't in the list of
-		   * registered applications.
+		   * registered applications. Only for a help book: such a
+		   * viewer is not taken to read an app's RTF or text help,
+		   * which goes to an app registered for it or to the help
+		   * panel below.
 		   */
 		  if (nil == appInfo && [viewer isAbsolutePath]
+		    && [ext isEqualToString: @"help"]
 		    && [[NSFileManager defaultManager] fileExistsAtPath: viewer])
 		    {
 		      appInfo = [NSDictionary dictionary];

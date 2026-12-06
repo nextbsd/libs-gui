@@ -1106,13 +1106,14 @@ static BOOL menuBarVisible = YES;
 //
 // Handling Keyboard Equivalents
 //
-- (BOOL) performKeyEquivalent: (NSEvent*)theEvent
+/* One pass over this menu and its submenus, for the key the event is
+   taken to be. */
+- (BOOL) _performKeyEquivalent: (NSEvent*)theEvent key: (NSString*)keyEquivalent
 {
   NSUInteger i;
   NSUInteger count = [_items count];
   NSEventType type = [theEvent type];
   NSUInteger modifiers = [theEvent modifierFlags];
-  NSString *keyEquivalent = [theEvent charactersIgnoringModifiers];
   NSUInteger relevantModifiersMask = NSCommandKeyMask | NSAlternateKeyMask | NSControlKeyMask;
 
   if ((type != NSKeyDown && type != NSKeyUp) || [keyEquivalent length] == 0)
@@ -1149,7 +1150,8 @@ static BOOL menuBarVisible = YES;
 	  if ([item submenu] == [NSApp servicesMenu])
 	    continue;
           // Recurse through submenus whether active or not.
-          if ([[item submenu] performKeyEquivalent: theEvent])
+          if ([[item submenu] _performKeyEquivalent: theEvent
+                                                 key: keyEquivalent])
             {
               // The event has been handled by an item in the submenu.
               return YES;
@@ -1176,6 +1178,35 @@ static BOOL menuBarVisible = YES;
         }
     }
   return NO; 
+}
+
+/* A backend may give the key without Shift as the event's
+   charactersIgnoringModifiers ("/" for Shift-/, "z" for Shift-z). An
+   item whose key equivalent is the shifted character ("?", "Z") is
+   then never found. So with Shift down, the item for the shifted
+   character is looked for first, then the item for the plain key as
+   before. */
+- (BOOL) performKeyEquivalent: (NSEvent*)theEvent
+{
+  NSEventType type = [theEvent type];
+  NSString *plain;
+
+  if (type != NSKeyDown && type != NSKeyUp)
+    return NO;
+  plain = [theEvent charactersIgnoringModifiers];
+  if ([plain length] == 0)
+    return NO;
+  if ([theEvent modifierFlags] & NSShiftKeyMask)
+    {
+      NSString *shifted = [theEvent characters];
+
+      if ([shifted length] == 1 && ![shifted isEqualToString: plain]
+          && ![[NSCharacterSet controlCharacterSet]
+                characterIsMember: [shifted characterAtIndex: 0]]
+          && [self _performKeyEquivalent: theEvent key: shifted])
+        return YES;
+    }
+  return [self _performKeyEquivalent: theEvent key: plain];
 }
 
 //
