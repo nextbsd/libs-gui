@@ -33,6 +33,7 @@
 
 #define EXPOSE_NSKeyedUnarchiver_IVARS
 
+#import "GNUstepGUI/GSTheme.h"
 #import <Foundation/NSArchiver.h>
 #import <Foundation/NSArray.h>
 #import <Foundation/NSBundle.h>
@@ -201,6 +202,12 @@ static BOOL _isInInterfaceBuilder = NO;
 		}
 	    }
 	}
+
+      /* The theme organizes the main menu (its Help menu, among others),
+       * as it does for one set with -setMainMenu:. A menu loaded from a
+       * nib was never given to it.
+       */
+      [[GSTheme theme] organizeMenu: self isHorizontal: _menu.horizontal];
 
       [self _setGeometry];
       [self sizeToFit];
