@@ -187,6 +187,12 @@ static GSWindowAnimationDelegate *animationDelegate;
 + (NSArray *) _drawersForParentWindow: (NSWindow *)window;
 @end
 
+/* A window the user drags by its title bar may go partly off the screen. */
+@interface NSWindow (GSUserMove)
+- (void) _setUserMoving: (BOOL)flag;
+- (NSRect) _constrainUserMoveRect: (NSRect)frameRect;
+@end
+
 @implementation NSWindow (GNUstepPrivate)
 
 + (void) _setToolTipVisible: (GSToolTips*)t
@@ -2265,6 +2271,87 @@ titleWithRepresentedFilename(NSString *representedFilename)
   [self setFrameOrigin: origin];
 }
 
+/* The window the user is dragging by its title bar, from
+   -_setUserMoving: (GSStandardWindowDecorationView). */
+static NSWindow *_userMovedWindow = nil;
+
+- (void) _setUserMoving: (BOOL)flag
+{
+  if (flag)
+    _userMovedWindow = self;
+  else if (_userMovedWindow == self)
+    _userMovedWindow = nil;
+}
+
+/* How much of the title bar's width stays where it can be grabbed. The
+   end of a title bar is a button (miniaturize at the left, close at the
+   right), so this is a button and as much again of bar to drag by. */
+#define GSUserMoveKeepVisible 64.0
+
+/*
+ * Where a window the user drags may go: anywhere, under the Dock and past
+ * the edges of the screens, as long as it can be grabbed again. That is:
+ * on some screen, its title bar is inside the screen's visible frame from
+ * top to bottom (so not above a menu bar, and not below the bottom edge),
+ * and at least GSUserMoveKeepVisible points of its width are too (so not
+ * wholly under the Dock or past a side). The screens are taken one by
+ * one, so a window may span them or sit past the end of a smaller one,
+ * but can't be left in a gap that belongs to none.
+ *
+ * A frame that no screen allows is moved the least it takes onto the
+ * screen its title bar is nearest. The size is never changed.
+ */
+- (NSRect) _constrainUserMoveRect: (NSRect)frameRect
+{
+  NSArray *screens = [NSScreen screens];
+  NSRect content = [NSWindow contentRectForFrameRect: frameRect
+                                           styleMask: _styleMask];
+  CGFloat bar = NSMaxY(frameRect) - NSMaxY(content);
+  CGFloat keep = MIN(GSUserMoveKeepVisible, NSWidth(frameRect));
+  NSRect nearest = NSZeroRect;
+  CGFloat nearestDistance = -1;
+  NSUInteger i;
+
+  if (bar < 1 || bar > NSHeight(frameRect))
+    bar = MIN(24.0, NSHeight(frameRect));
+  for (i = 0; i < [screens count]; i++)
+    {
+      NSRect v = [[screens objectAtIndex: i] visibleFrame];
+      CGFloat dx = 0, dy = 0, d;
+
+      if (NSIsEmptyRect(v))
+        continue;
+      /* How far the title bar is from being allowed on this screen. */
+      if (NSMaxY(frameRect) > NSMaxY(v))
+        dy = NSMaxY(frameRect) - NSMaxY(v);
+      else if (NSMaxY(frameRect) - bar < NSMinY(v))
+        dy = NSMinY(v) - (NSMaxY(frameRect) - bar);
+      if (NSMaxX(frameRect) < NSMinX(v) + keep)
+        dx = NSMinX(v) + keep - NSMaxX(frameRect);
+      else if (NSMinX(frameRect) > NSMaxX(v) - keep)
+        dx = NSMinX(frameRect) - (NSMaxX(v) - keep);
+      if (dx == 0 && dy == 0)
+        return frameRect;
+      d = dx + dy;
+      if (nearestDistance < 0 || d < nearestDistance)
+        {
+          nearestDistance = d;
+          nearest = v;
+        }
+    }
+  if (nearestDistance < 0)
+    return frameRect;
+  if (NSMaxY(frameRect) > NSMaxY(nearest))
+    frameRect.origin.y = NSMaxY(nearest) - NSHeight(frameRect);
+  else if (NSMaxY(frameRect) - bar < NSMinY(nearest))
+    frameRect.origin.y = NSMinY(nearest) + bar - NSHeight(frameRect);
+  if (NSMaxX(frameRect) < NSMinX(nearest) + keep)
+    frameRect.origin.x = NSMinX(nearest) + keep - NSWidth(frameRect);
+  else if (NSMinX(frameRect) > NSMaxX(nearest) - keep)
+    frameRect.origin.x = NSMaxX(nearest) - keep;
+  return frameRect;
+}
+
 /**
  * Given a proposed frame rectangle, return a modified version
  * which will fit inside the screen.
@@ -2431,11 +2518,15 @@ titleWithRepresentedFilename(NSString *representedFilename)
     }
 
   /* Windows need to be constrained when displayed or resized - but only
-     titled windows are constrained */
+     titled windows are constrained. A window the user is dragging by
+     its title bar has a looser rule: see -_constrainUserMoveRect:. */
   if (_styleMask & NSTitledWindowMask)
     {
-      frameRect = [self constrainFrameRect: frameRect
-                                  toScreen: [self _screenForFrame: frameRect]];
+      if (self == _userMovedWindow)
+        frameRect = [self _constrainUserMoveRect: frameRect];
+      else
+        frameRect = [self constrainFrameRect: frameRect
+                                    toScreen: [self _screenForFrame: frameRect]];
     }
 
   // If nothing changes, don't send it to the backend and don't redisplay
