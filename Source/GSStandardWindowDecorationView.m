@@ -46,6 +46,10 @@
 - (void) _themeDidActivate: (NSNotification*)notification;
 @end
 
+@interface NSWindow (GSUserMove)
+- (void) _setUserMoving: (BOOL)flag;
+@end
+
 @implementation GSStandardWindowDecorationView
 
 + (void) offsets: (float *)l : (float *)r : (float *)t : (float *)b
@@ -243,6 +247,9 @@
 
   delta = [event locationInWindow];
 
+  /* While the user drags it, the window may go partly off the screen
+     and under the Dock (-[NSWindow _constrainUserMoveRect:]). */
+  [window _setUserMoving: YES];
   [window _captureMouse: nil];
   do
     {
@@ -267,6 +274,7 @@
 			dequeue: YES];
     } while ([currentEvent type] != NSLeftMouseUp);
   [window _releaseMouse: nil];
+  [window _setUserMoving: NO];
 }
 
 
