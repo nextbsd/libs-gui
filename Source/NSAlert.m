@@ -115,6 +115,11 @@ static NSString	*defaultTitle = @" ";
     is replaced with a scroll view containing the text.
 
 
+    NextBSD: the sizes and the diagram in this comment describe the
+    layout before nextbsd/nextbsd#871. The one in use is described at
+    the constants in the implementation below: no line, the title and
+    the message beside the icon, everything placed in sizePanelToFit.
+
     The strategy taken  in this new version of  GSAlertPanel is to let
     the icon,  the title  field and the  line (box view)  being placed
     automatically  by  resizing  the   window,  but  to  always  place
@@ -226,30 +231,37 @@ static GSAlertPanel	*criticalAlertPanel = nil;
 
 @implementation	GSAlertPanel
 
-//static const float WTitleHeight = 0.0;      // TODO: Check this value.
-static const float WinMinWidth = 362.0;
-static const float WinMinHeight = 161.0;
-static const float IconSide = 48.0;
-static const float IconBottom = -56.0;       // from the top of the window.
-static const float IconLeft = 8.0;
-static const float TitleLeft = 64.0;
-static const float TitleMinRight = 8.0;
-static const float LineHeight = 2.0;
-static const float LineBottom = -66.0;       // from the top of the window.
-static const float LineLeft = 0.0;
-//static const float ScrollMinSize = 48.0;     // in either direction.
-static const float MessageHorzMargin = 8.0;  // 5 is too little margin.
-//static const float MessageMinHeight = 20.0;
-static const float MessageVertMargin = 6.0;  // from the top of the buttons.
-static const float MessageTop = -72;         // from the top of the window;
-static const float ButtonBottom = 8.0;       // from the bottom of the window.
-static const float ButtonMargin = 8.0;
-static const float ButtonInterspace = 10.0;
-static const float ButtonMinHeight = 24.0;
-static const float ButtonMinWidth = 72.0;
+/*
+ * The panel's layout (nextbsd/nextbsd#871), the one other AppKit desktops
+ * use, so an alert looks the same on each: a 64 point icon 24 from the
+ * left and the top; beside it, 104 from the left, the title in the bold
+ * system font and under it, 8 lower, the message in the small one; no
+ * line between them; the buttons 20 high and at least 100 wide, 12 apart,
+ * 24 from the right edge and 20 from the bottom, the default one
+ * rightmost. The panel is at least 500 wide. (Before: a 48 point icon in
+ * the corner, an 18 point title beside it, a groove under them, the
+ * message centred below, 72 point buttons 8 from the edges.)
+ */
+static const float WinMinWidth = 500.0;
+static const float WinMinHeight = 100.0;
+static const float WinMaxHeight = 350.0;     // taller: the message scrolls.
+static const float IconSide = 64.0;
+static const float IconTop = 24.0;           // from the top of the window.
+static const float IconLeft = 24.0;
+static const float TextLeft = 104.0;         // IconLeft + IconSide + 16
+static const float TextRight = 24.0;
+static const float TitleMessageGap = 8.0;
+static const float TextButtonGap = 20.0;
+static const float ButtonBottom = 20.0;      // from the bottom of the window.
+static const float ButtonMargin = 24.0;
+static const float ButtonInterspace = 12.0;
+static const float ButtonMinHeight = 20.0;
+static const float ButtonMinWidth = 100.0;
 
 #define SIZE_SCALE 0.6
-#define MessageFont [NSFont messageFontOfSize: 14]
+#define SIZE_SCALE_HEIGHT 0.36
+#define TitleFont [NSFont boldSystemFontOfSize: 13]
+#define MessageFont [NSFont systemFontOfSize: 11]
 
 + (void) initialize
 {
@@ -403,11 +415,9 @@ setKeyEquivalent(NSButton *button)
 {
   NSRect  rect;
   NSImage *image;
-  NSBox	  *box;
   NSView  *content;
   NSRect  r = NSMakeRect(0.0, 0.0, WinMinWidth, WinMinHeight);
-  NSFont  *titleFont = [NSFont systemFontOfSize: 18.0];
-  float   titleHeight = [titleFont boundingRectForFont].size.height;
+  NSFont  *titleFont = TitleFont;
   NSText  *fieldEditor = [self fieldEditor: YES forObject: messageField];
   NSDictionary *selectedAttrs;
 
@@ -431,7 +441,7 @@ setKeyEquivalent(NSButton *button)
   // First, the subviews that will be positioned automatically.
   rect.size.height = IconSide;
   rect.size.width = IconSide;
-  rect.origin.y = r.origin.y + r.size.height + IconBottom;
+  rect.origin.y = r.origin.y + r.size.height - IconTop - IconSide;
   rect.origin.x = IconLeft;
   icoButton = [[NSButton alloc] initWithFrame: rect];
   [icoButton setAutoresizingMask: NSViewMaxXMargin|NSViewMinYMargin];
@@ -444,33 +454,21 @@ setKeyEquivalent(NSButton *button)
   [icoButton setImage: image];
   [content addSubview: icoButton];
 
-  // Title
-  rect.size.height = 0.0; // will be sized to fit anyway.
-  rect.size.width = 0.0;  // will be sized to fit anyway.
-  rect.origin.y = r.origin.y + r.size.height 
-                  + IconBottom + (IconSide - titleHeight)/2;;
-  rect.origin.x = TitleLeft;
+  // Title: placed and sized by sizePanelToFit.
+  rect.size.height = 0.0;
+  rect.size.width = 0.0;
+  rect.origin.y = 0.0;
+  rect.origin.x = TextLeft;
   titleField = [[NSTextField alloc] initWithFrame: rect];
-  [titleField setAutoresizingMask: NSViewMinYMargin];
   [titleField setEditable: NO];
   [titleField setSelectable: NO];
   [titleField setBezeled: NO];
   [titleField setDrawsBackground: NO];
+  [titleField setAlignment: NSLeftTextAlignment];
   [titleField setStringValue: @""];
   [titleField setFont: titleFont];
+  [[titleField cell] setWraps: YES];
 
-  // Horizontal line
-  rect.size.height = LineHeight;
-  rect.size.width = r.size.width;
-  rect.origin.y = r.origin.y + r.size.height + LineBottom;
-  rect.origin.x = LineLeft;
-  box = [[NSBox alloc] initWithFrame: rect];
-  [box setAutoresizingMask: NSViewWidthSizable | NSViewMinYMargin];
-  [box setTitlePosition: NSNoTitle];
-  [box setBorderType: NSGrooveBorder];
-  [content addSubview: box];
-  RELEASE(box);
-  
   // Then, make the subviews that'll be sized by sizePanelToFit;
   rect.size.height = 0.0;
   rect.size.width = 0.0;
@@ -493,17 +491,17 @@ setKeyEquivalent(NSButton *button)
   [messageField setSelectable: YES];
   [messageField setBezeled: NO];
   [messageField setDrawsBackground: NO];
-  [messageField setAlignment: NSCenterTextAlignment];
+  [messageField setAlignment: NSLeftTextAlignment];
   [messageField setStringValue: @""];
   [messageField setFont: MessageFont];
+  [[messageField cell] setWraps: YES];
   
   defButton = [self _makeButtonWithRect: rect tag: NSAlertDefaultReturn];
   [defButton setKeyEquivalent: @"\r"];
   [defButton setHighlightsBy: NSPushInCellMask | NSChangeGrayCellMask 
                               | NSContentsCellMask];
-  [defButton setImagePosition: NSImageRight];
-  [defButton setImage: [NSImage imageNamed: @"common_ret"]];
-  [defButton setAlternateImage: [NSImage imageNamed: @"common_retH"]];
+  /* No Return arrow beside the title: the default button shows by its
+     colour, and the arrow took room from the title (nextbsd/nextbsd#871). */
   
   altButton = [self _makeButtonWithRect: rect tag: NSAlertAlternateReturn];
   othButton = [self _makeButtonWithRect: rect tag: NSAlertOtherReturn];
@@ -517,26 +515,51 @@ setKeyEquivalent(NSButton *button)
   return self;
 }
 
+/* The height of a field's text wrapped to a width. */
+static float
+wrappedHeight(NSTextField *field, float width)
+{
+  NSRect r;
+
+  r = [[field attributedStringValue]
+        boundingRectWithSize: NSMakeSize(width, 1e6)
+                     options: NSStringDrawingUsesLineFragmentOrigin];
+  return ceil(r.size.height);
+}
+
 - (void) sizePanelToFit
 {
   NSRect	bounds;
   NSSize	ssize; 			// screen size (corrected).
   NSSize	bsize; 			// button size (max of the three).
-  NSSize	wsize = {0.0, 0.0}; 	// window size (computed).
+  NSSize	wsize; 			// window size (computed).
   NSScreen	*screen;
   NSView	*content;
   NSButton	*buttons[3];
-  float		position = 0.0;
+  float		position;
+  float		textWidth, titleHeight = 0.0, messageHeight = 0.0;
+  float		textHeight, blockHeight, fixedHeight, y;
   int		numberOfButtons;
   int		i;
-  BOOL		needsScroll;
-  BOOL		couldNeedScroll;
+  BOOL		needsScroll = NO;
+  BOOL		hasTitle = useControl(titleField);
+  BOOL		hasMessage;
   NSUInteger	mask = [self styleMask];
 
-  /*
-   * Set size to the size of a content rectangle of a panel
-   * that completely fills the screen.
-   */
+  /* A message that scrolled last time is a plain field again. */
+  if (useControl(scroll))
+    {
+      [scroll setDocumentView: nil];
+      [scroll removeFromSuperview];
+      content = [self contentView];
+      if ([[messageField stringValue] length] > 0)
+        {
+          [content addSubview: messageField];
+        }
+    }
+  hasMessage = useControl(messageField);
+
+  /* The panel fills no more than a share of the screen. */
   screen = [self screen];
   if (screen == nil)
     {
@@ -544,28 +567,18 @@ setKeyEquivalent(NSButton *button)
     }
   bounds = [screen frame];
   bounds = [NSWindow contentRectForFrameRect: bounds styleMask: mask];
-  ssize = bounds.size;
-  /* Do not let a panel grow beyond a factor of SIZE_SCALE of the screen */
-  ssize.width = SIZE_SCALE * ssize.width;
-  ssize.height = SIZE_SCALE * ssize.height;
-
-  // Let's size the title.
-  if (useControl(titleField))
+  ssize.width = floor(SIZE_SCALE * bounds.size.width);
+  ssize.height = floor(SIZE_SCALE_HEIGHT * bounds.size.height);
+  if (ssize.height < WinMaxHeight)
     {
-      NSRect	rect = [titleField frame];
-      float	width = TitleLeft + rect.size.width + TitleMinRight;
-
-      if (wsize.width < width)
-	{
-	  wsize.width = width;
-	  // ssize.width < width = > the title will be silently clipped.
-	}
+      ssize.height = WinMaxHeight;
+    }
+  if (ssize.width < WinMinWidth)
+    {
+      ssize.width = WinMinWidth;
     }
 
-  wsize.height = -LineBottom;
-
-
-  // Let's count the buttons.
+  // The buttons: one size, the widest one's, no less than the minimum.
   bsize.width = ButtonMinWidth;
   bsize.height = ButtonMinHeight;
   buttons[0] = defButton;
@@ -580,91 +593,69 @@ setKeyEquivalent(NSButton *button)
 
 	  if (bsize.width < rect.size.width)
 	    {
-	      bsize.width = rect.size.width;
-	    }
-	  if (bsize.height < rect.size.height)
-	    {
-	      bsize.height = rect.size.height;
+	      bsize.width = ceil(rect.size.width);
 	    }
 	  numberOfButtons++;
 	}
     }
 
+  // The width: the minimum, wider for the buttons or for text that
+  // fits on one line, up to the screen's share.
+  wsize.width = WinMinWidth;
   if (numberOfButtons > 0)
     {
-      // (with NSGetAlertPanel, there could be zero buttons).
-      float	width = (bsize.width + ButtonInterspace) * numberOfButtons
-		  -ButtonInterspace + ButtonMargin * 2;
-      /*
-       * If the buttons are too wide or too high to fit in the screen,
-       * then too bad! Thought it would be simple enough to put them
-       * in the scroll view with the messageField.
-       * TODO: See if we raise an exception here or if we let the
-       *       QA people detect this kind of problem.
-       */
-      if (wsize.width < width)
-	{
-	  wsize.width = width;
-	}
-      wsize.height += ButtonBottom + bsize.height;
-    }
-
-  // Let's see the size of the messageField and how to place it.
-  needsScroll = NO;
-  couldNeedScroll = useControl(messageField);
-  if (couldNeedScroll)
-    {
-      NSRect	rect = [messageField frame];
-      float	width = rect.size.width + 2*MessageHorzMargin;
+      float width = (bsize.width + ButtonInterspace) * numberOfButtons
+        - ButtonInterspace + ButtonMargin * 2;
 
       if (wsize.width < width)
 	{
 	  wsize.width = width;
 	}
+    }
+  if (hasTitle)
+    {
+      float width = TextLeft + TextRight
+        + ceil([[titleField attributedStringValue] size].width) + 4;
 
-      /* If the message is too wide, wrap its text. Apparently, we cannot
-	 use -sizeToFit to compute the height of the message. */
-      [messageField setAlignment: NSLeftTextAlignment];
-      width = ssize.width - 2*MessageHorzMargin;
-      rect.size =
-	[[messageField attributedStringValue]
-	  boundingRectWithSize: NSMakeSize(width, 1e6)
-		       options: 0].size;
-      [messageField setFrame: rect];
-
-      /*
-       * But only the messageField can impose a great height, therefore
-       * we check it along in the next paragraph.
-       */
-      wsize.height += rect.size.height + 2 * MessageVertMargin;
+      if (wsize.width < width)
+        {
+          wsize.width = width;
+        }
     }
-  else
-    {
-      wsize.height += MessageVertMargin;
-    }
-
-  // Strategically placed here, we resize the window.
-  if (ssize.height < wsize.height)
-    {
-      wsize.height = ssize.height;
-      needsScroll = couldNeedScroll;
-    }
-  else if (wsize.height < WinMinHeight)
-    {
-      wsize.height = WinMinHeight;
-    }
-  if (needsScroll)
-    {
-      wsize.width += [NSScroller scrollerWidth] + 4.0;
-    }
-  if (ssize.width < wsize.width)
+  if (wsize.width > ssize.width)
     {
       wsize.width = ssize.width;
     }
-  else if (wsize.width < WinMinWidth)
+  textWidth = wsize.width - TextLeft - TextRight;
+
+  // The height: the icon or the text beside it, whichever is taller,
+  // then the buttons.
+  if (hasTitle)
     {
-      wsize.width = WinMinWidth;
+      titleHeight = wrappedHeight(titleField, textWidth);
     }
+  if (hasMessage)
+    {
+      messageHeight = wrappedHeight(messageField, textWidth);
+    }
+  textHeight = titleHeight + messageHeight
+    + ((hasTitle && hasMessage) ? TitleMessageGap : 0.0);
+  fixedHeight = IconTop + ButtonBottom
+    + (numberOfButtons > 0 ? TextButtonGap + bsize.height : 0.0);
+  blockHeight = textHeight > IconSide ? textHeight : IconSide;
+  wsize.height = fixedHeight + blockHeight;
+  if (wsize.height > ssize.height)
+    {
+      // Too tall: the message scrolls in what is left.
+      wsize.height = ssize.height;
+      blockHeight = wsize.height - fixedHeight;
+      needsScroll = hasMessage;
+    }
+  if (wsize.height < WinMinHeight)
+    {
+      wsize.height = WinMinHeight;
+    }
+
   bounds = NSMakeRect(0, 0, wsize.width, wsize.height);
   bounds = [NSWindow frameRectForContentRect: bounds styleMask: mask];
   [self setMaxSize: bounds.size];
@@ -673,10 +664,14 @@ setKeyEquivalent(NSButton *button)
   content = [self contentView];
   bounds = [content bounds];
 
-  // Now we can place the buttons.
+  // The icon, in the top left corner.
+  [icoButton setFrame: NSMakeRect(IconLeft,
+    NSMaxY(bounds) - IconTop - IconSide, IconSide, IconSide)];
+
+  // The buttons, from the right: default, alternate, other.
   if (numberOfButtons > 0)
     {
-      position = bounds.origin.x + bounds.size.width - ButtonMargin;
+      position = NSMaxX(bounds) - ButtonMargin;
       for (i = 0; i < 3; i++)
 	{
 	  if (useControl(buttons[i]))
@@ -694,39 +689,38 @@ setKeyEquivalent(NSButton *button)
 	}
     }
 
-  // Finaly, place the message.
-  if (useControl(messageField))
+  // The title and the message, down from the top of the icon.
+  y = NSMaxY(bounds) - IconTop;
+  if (hasTitle)
     {
-      NSRect	mrect = [messageField frame];
-
+      y -= titleHeight;
+      [titleField setAutoresizingMask: NSViewMinYMargin];
+      [titleField setFrame: NSMakeRect(TextLeft, y, textWidth, titleHeight)];
+      y -= TitleMessageGap;
+    }
+  if (hasMessage)
+    {
       if (needsScroll)
 	{
-	  NSRect	srect;
+	  NSRect	srect, mrect;
 	  float		width;
 
-	  // The scroll view takes all the space that is available.
-	  srect.origin.x = bounds.origin.x + MessageHorzMargin;
-	  if (numberOfButtons > 0)
+	  srect.origin.x = TextLeft;
+	  srect.size.width = textWidth;
+	  srect.size.height = blockHeight - titleHeight
+	    - (hasTitle ? TitleMessageGap : 0.0);
+	  if (srect.size.height < 40.0)
 	    {
-	      srect.origin.y = bounds.origin.y + ButtonBottom
-		+ bsize.height + MessageVertMargin;
+	      srect.size.height = 40.0;
 	    }
-	  else
-	    {
-	      srect.origin.y = bounds.origin.y + MessageVertMargin;
-	    }
-	  srect.size.width = bounds.size.width - 2 * MessageHorzMargin;
-	  srect.size.height = bounds.origin.y + bounds.size.height
-	    + MessageTop - srect.origin.y;
+	  srect.origin.y = y - srect.size.height;
 	  [scroll setFrame: srect];
 	  if (!useControl(scroll))
 	    {
 	      [content addSubview: scroll];
 	    }
-
-	  /* Adjust the message field's width again so that it does not
-	     exceed the scroll view's visible rectangle and we do not
-	     need a horizontal scroller. */
+	  /* The message as wide as the scroll view shows, so there is
+	     no horizontal scroller. */
 	  [messageField removeFromSuperview];
 	  width =
 	    [NSScrollView contentSizeForFrameSize: srect.size
@@ -734,40 +728,17 @@ setKeyEquivalent(NSButton *button)
 			      hasVerticalScroller: YES
 				       borderType: [scroll borderType]].width;
 	  mrect.origin = NSZeroPoint;
-	  mrect.size =
-	    [[messageField attributedStringValue]
-	      boundingRectWithSize: NSMakeSize(width, 1e6)
-			   options: 0].size;
+	  mrect.size.width = width;
+	  mrect.size.height = wrappedHeight(messageField, width);
 	  [messageField setFrame: mrect];
 	  [scroll setDocumentView: messageField];
 	}
       else
 	{
-	  float	vmargin;
-
-	  /*
-	   * We must center vertically the messageField because
-	   * the window has a minimum size, thus may be greater
-	   * than expected.
-	   */
-	  mrect.origin.x = (wsize.width - mrect.size.width)/2;
-	  vmargin = bounds.size.height + LineBottom-mrect.size.height;
-	  if (numberOfButtons > 0)
-	    {
-	      vmargin -= ButtonBottom + bsize.height;
-	    }
-	  vmargin/= 2.0; // if negative, it'll bite up and down.
-	  mrect.origin.y = bounds.origin.y + vmargin;
-	  if (numberOfButtons > 0)
-	    {
-	      mrect.origin.y += ButtonBottom + bsize.height;
-	    }
-	  [messageField setFrame: mrect];
+	  [messageField setAutoresizingMask: NSViewMinYMargin];
+	  [messageField setFrame: NSMakeRect(TextLeft, y - messageHeight,
+	    textWidth, messageHeight)];
 	}
-    }
-  else if (useControl(scroll))
-    {
-      [scroll removeFromSuperview];
     }
 
   isGreen = NO;
@@ -844,18 +815,7 @@ setKeyEquivalent(NSButton *button)
     }
   setControl(content, messageField, message);
 
-  /* If the message contains a newline character then align the
-   * message to the left side, as it is quite undesirable for a long
-   * message to appear aligned in the center
-   */
-  if ([message rangeOfString: @"\n"].location != NSNotFound)
-    {
-      [messageField setAlignment: NSLeftTextAlignment];
-    }
-  else
-    {
-      [messageField setAlignment: NSCenterTextAlignment];
-    }
+  [messageField setAlignment: NSLeftTextAlignment];
 }
 
 - (void) setTitleBar: (NSString*)titleBar
