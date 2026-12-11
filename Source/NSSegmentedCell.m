@@ -576,19 +576,9 @@
                                    roundedRight: roundedRight];
    if (label)
      {
-       NSDictionary	*attrs;
-       NSSize		textSize;
-       NSRect		textFrame;
-       CGFloat		x_offset;
-
-       attrs = [self _nonAutoreleasedTypingAttributes];
-       textSize = [label sizeWithAttributes: attrs];
-       RELEASE(attrs);
-       textFrame = frame;
-       x_offset = (frame.size.width - textSize.width) / 2;
-       textFrame.origin.x += x_offset;
-       textFrame.size.width -= x_offset;
-       [self _drawText: label inFrame: textFrame];
+       /* _drawText centres the label (the cell's alignment): offset by hand
+          as well, it was drawn right of the middle. */
+       [self _drawText: label inFrame: frame];
      }
 
   if (segmentImage)
