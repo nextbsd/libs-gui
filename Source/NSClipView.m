@@ -49,6 +49,19 @@
 @end
 
 /*
+ * Whether moving the bounds origin from one point to the other moves the
+ * image by a whole number of pixels in device space, so it can be copied.
+ */
+static inline BOOL integralMove (NSPoint from, NSPoint to, NSView *view)
+{
+  NSSize d = [view convertSize: NSMakeSize (to.x - from.x, to.y - from.y)
+                        toView: nil];
+
+  return fabs (d.width - rint (d.width)) < 0.001
+    && fabs (d.height - rint (d.height)) < 0.001;
+}
+
+/*
  * Return the biggest integral (in device space) rect contained in rect. 
  * Conversion to/from device space is done using view.
  *
@@ -282,8 +295,12 @@ static inline NSRect integralRect (NSRect rect, NSView *view)
          must not make any assumption on its position/size, because it
          has been intersected with visible rect, which is an arbitrary
          rectangle as far as we know. */
-      if (NSEqualRects (intersection, NSZeroRect))
+      if (NSEqualRects (intersection, NSZeroRect)
+          || !integralMove (originalBounds.origin, newBounds.origin, self))
         {
+          /* Nothing to recycle, or a move by part of a pixel: copying
+             the old image by a fraction blends it with itself, and
+             repeated moves smear it, so redraw instead. */
           // no recyclable part -- docview should redraw everything
           // from scratch
           [super setBoundsOrigin: newBounds.origin];
@@ -388,6 +405,7 @@ static inline NSRect integralRect (NSRect rect, NSView *view)
 {
   NSRect	documentFrame;
   NSPoint	new = proposedNewOrigin;
+  NSPoint	rounded;
 
   if (_documentView == nil)
     {
@@ -427,10 +445,24 @@ static inline NSRect integralRect (NSRect rect, NSView *view)
      the image translating it by an integer in device space - and not
      by a float. */
   
-  new = [self convertPoint: new  toView: nil];
-  new.x = GSRoundTowardsInfinity(new.x);
-  new.y = GSRoundTowardsInfinity(new.y);
-  new = [self convertPoint: new  fromView: nil];
+  rounded = [self convertPoint: new  toView: nil];
+  rounded.x = GSRoundTowardsInfinity(rounded.x);
+  rounded.y = GSRoundTowardsInfinity(rounded.y);
+  rounded = [self convertPoint: rounded  fromView: nil];
+
+  /* Only along an axis the document can scroll on. Where the document
+     fits, its origin is the only place to be: a clip view that doesn't
+     sit on a whole pixel (a split view pane at x.5) would otherwise round
+     it to x.5, and code that sets the origin back to x flips it between
+     the two on every scroll. */
+  if (documentFrame.size.width > _bounds.size.width)
+    {
+      new.x = rounded.x;
+    }
+  if (documentFrame.size.height > _bounds.size.height)
+    {
+      new.y = rounded.y;
+    }
   return new;
 }
 

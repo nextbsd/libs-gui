@@ -1235,14 +1235,16 @@ static inline NSPoint centerSizeInRect(NSSize innerSize, NSRect outerRect)
   next = [subs objectAtIndex: dividerIndex + 1];
   r = [prev frame];
   r1 = [next frame];
-  // Compute the old split position
+  /* Compute the old split position: the divider's leading edge, where
+     the subview before it ends, as in Cocoa. (Its middle put the panes
+     beside a 1-point divider on half points.) */
   if (_isVertical == NO)
     {
-      old_position = (NSMaxY(r) + NSMinY(r1)) / 2;
+      old_position = NSMaxY(r);
     }
   else
     {
-      old_position = (NSMaxX(r) + NSMinX(r1)) / 2;
+      old_position = NSMaxX(r);
     }
 
   // Compute new rectangles
