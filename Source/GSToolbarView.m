@@ -858,7 +858,17 @@ static NSUInteger draggedItemIndex = NSNotFound;
       NSToolbarItem *item = [items objectAtIndex:i];
       backView = [item _backView];
       view = [item view];
-      if (view != nil)
+      /* A flexible space counts at its minimum width, as when
+         -_takeInAccountFlexibleSpaces chose the items that fit: by now it
+         has been stretched over the space left, and rounded to the pixel
+         grid (-centerScanRect:). With an item of a fractional width
+         before it ("Disconnect" is 75.23 points at a scale of 2), the
+         rounded stretch made the widths add up to a fraction more than
+         the toolbar, and the last item went into the clipped items menu
+         however wide the window was. */
+      if ([item _isFlexibleSpace])
+        backViewsWidth += [item minSize].width;
+      else if (view != nil)
         backViewsWidth += [item minSize].width + 2*InsetItemViewX;
       else
         backViewsWidth += [backView frame].size.width;
